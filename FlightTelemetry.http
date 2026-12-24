@@ -1,0 +1,6 @@
+@FlightTelemetry_HostAddress = http://localhost:5272
+
+GET {{FlightTelemetry_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

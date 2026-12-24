@@ -1,0 +1,469 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlightTelemetry — Live UAV Monitor</title>
+    <style>
+        :root {
+            --bg: #070b14;
+            --panel: #10172a;
+            --panel-border: #1e2a47;
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --crit: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background: radial-gradient(circle at top right, #111d3a 0%, var(--bg) 55%);
+            color: var(--text);
+            margin: 0;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding-bottom: 18px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .title-block h1 {
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .uav-tag {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.14);
+            color: var(--accent);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            letter-spacing: 0.6px;
+        }
+
+        .subtitle {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 7px 12px;
+            border-radius: 999px;
+            background: #172038;
+            border: 1px solid var(--panel-border);
+            letter-spacing: 0.4px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--warn);
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .status-badge.connected {
+            color: #86efac;
+            border-color: rgba(34, 197, 94, 0.4);
+        }
+
+            .status-badge.connected .dot {
+                background: var(--ok);
+            }
+
+        .status-badge.disconnected {
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+
+            .status-badge.disconnected .dot {
+                background: var(--crit);
+            }
+
+        .btn-link {
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text);
+            background: #172038;
+            border: 1px solid var(--panel-border);
+            padding: 7px 12px;
+            border-radius: 8px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+            .btn-link:hover {
+                border-color: var(--accent);
+                background: #1d2b4c;
+            }
+
+        /* Meta bar */
+        .meta-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 18px;
+            padding: 10px 14px;
+            background: rgba(16, 23, 42, 0.7);
+            border: 1px solid var(--panel-border);
+            border-radius: 10px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+            .meta-bar strong {
+                color: var(--text);
+                font-weight: 600;
+            }
+
+        /* Telemetry Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 16px;
+            transition: border-color 0.25s, transform 0.15s;
+        }
+
+            .card.warn {
+                border-color: var(--warn);
+            }
+
+            .card.crit {
+                border-color: var(--crit);
+            }
+
+        .label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .value {
+            font-size: 26px;
+            font-weight: 700;
+            margin-top: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 6px;
+        }
+
+        /* Alerts Panel */
+        .alerts {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .alerts-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+            .alerts-header h3 {
+                margin: 0;
+                font-size: 15px;
+                letter-spacing: 0.3px;
+            }
+
+        .count-pill {
+            font-size: 11px;
+            color: var(--muted);
+            background: #172038;
+            border: 1px solid var(--panel-border);
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+
+        #alertList {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .empty-state {
+            font-size: 13px;
+            color: var(--muted);
+            padding: 14px;
+            border: 1px dashed var(--panel-border);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .alert {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-left: 4px solid var(--warn);
+            background: #18223a;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+            .alert.Critical {
+                border-left-color: var(--crit);
+                background: rgba(239, 68, 68, 0.1);
+            }
+
+        .alert-main {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sev-badge {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 2px 7px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #fcd34d;
+        }
+
+        .alert.Critical .sev-badge {
+            background: rgba(239, 68, 68, 0.25);
+            color: #fca5a5;
+        }
+
+        .rule-name {
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .alert-time {
+            font-size: 11px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title-block">
+                <h1>
+                    FlightTelemetry
+                    <span class="uav-tag">UAV-TR-01</span>
+                </h1>
+                <p class="subtitle">
+                    Real-time stream via ASP.NET Core SignalR (<code>/hubs/telemetry</code>) &bull; Rule-based Anomaly Detection Engine
+                </p>
+            </div>
+            <div class="header-actions">
+                <span id="connStatus" class="status-badge">
+                    <span class="dot"></span>
+                    <span id="connText">CONNECTING...</span>
+                </span>
+                <a class="btn-link" href="/swagger" target="_blank" rel="noopener">Swagger API</a>
+            </div>
+        </header>
+
+        <div class="meta-bar">
+            <span>Transport: <strong>SignalR WebSockets</strong></span>
+            <span>Bootstrap API: <strong>/api/telemetry/latest</strong></span>
+            <span>Packets Received: <strong id="packetCount">0</strong></span>
+            <span>Last Packet: <strong id="lastUpdated">-</strong></span>
+        </div>
+
+        <div class="grid">
+            <div class="card" id="card-phase">
+                <div class="label">Flight Phase</div>
+                <div class="value" id="phase">-</div>
+                <div class="hint">Current mission state</div>
+            </div>
+            <div class="card" id="card-alt">
+                <div class="label">Altitude</div>
+                <div class="value" id="alt">-</div>
+                <div class="hint">Meters AGL</div>
+            </div>
+            <div class="card" id="card-speed">
+                <div class="label">Ground Speed</div>
+                <div class="value" id="speed">-</div>
+                <div class="hint">Knots (kt)</div>
+            </div>
+            <div class="card" id="card-vs">
+                <div class="label">Vertical Rate</div>
+                <div class="value" id="vs">-</div>
+                <div class="hint">Feet per min (fpm)</div>
+            </div>
+            <div class="card" id="card-attitude">
+                <div class="label">Roll / Pitch</div>
+                <div class="value" id="attitude">-</div>
+                <div class="hint">Degrees (&deg;)</div>
+            </div>
+            <div class="card" id="card-bat">
+                <div class="label">Battery / Fuel</div>
+                <div class="value" id="bat">-</div>
+                <div class="hint">Remaining energy</div>
+            </div>
+        </div>
+
+        <div class="alerts">
+            <div class="alerts-header">
+                <h3>Anomaly Alerts</h3>
+                <span class="count-pill" id="alertCount">0 alerts</span>
+            </div>
+            <div id="alertList">
+                <div class="empty-state">Waiting for telemetry stream...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script>
+        const alertList = document.getElementById("alertList");
+        const alertCountEl = document.getElementById("alertCount");
+        const packetCountEl = document.getElementById("packetCount");
+        const lastUpdatedEl = document.getElementById("lastUpdated");
+        const connStatus = document.getElementById("connStatus");
+        const connText = document.getElementById("connText");
+
+        let packetCount = 0;
+        let alertCount = 0;
+
+        function setConnectionState(state, label) {
+            connStatus.className = `status-badge ${state}`;
+            connText.textContent = label;
+        }
+
+        function renderPacket(p) {
+            packetCount++;
+            packetCountEl.textContent = packetCount;
+            lastUpdatedEl.textContent = new Date().toLocaleTimeString();
+
+            document.getElementById("phase").textContent = p.phase;
+            document.getElementById("alt").textContent = `${p.altitudeMeters} m`;
+            document.getElementById("speed").textContent = `${p.groundSpeedKnots} kt`;
+            document.getElementById("vs").textContent = `${p.verticalSpeedFpm} fpm`;
+            document.getElementById("attitude").textContent = `${p.rollDegrees}° / ${p.pitchDegrees}°`;
+            document.getElementById("bat").textContent = `${p.batteryOrFuelPercentage}%`;
+
+            // Visual highlights for battery & bank angle
+            const batCard = document.getElementById("card-bat");
+            batCard.classList.toggle("crit", p.batteryOrFuelPercentage <= 15);
+            batCard.classList.toggle("warn", p.batteryOrFuelPercentage > 15 && p.batteryOrFuelPercentage <= 25);
+
+            const attCard = document.getElementById("card-attitude");
+            attCard.classList.toggle("warn", Math.abs(p.rollDegrees) >= 35);
+        }
+
+        function prependAlert(a) {
+            if (alertList.querySelector(".empty-state")) {
+                alertList.innerHTML = "";
+            }
+            alertCount++;
+            alertCountEl.textContent = `${alertCount} ${alertCount === 1 ? "alert" : "alerts"}`;
+
+            const div = document.createElement("div");
+            div.className = `alert ${a.severity}`;
+
+            const time = a.timestampUtc
+                ? new Date(a.timestampUtc).toLocaleTimeString()
+                : new Date().toLocaleTimeString();
+
+            div.innerHTML = `
+                    <div class="alert-main">
+                        <span class="sev-badge">${a.severity}</span>
+                        <span class="rule-name">${a.ruleName}</span>
+                        <span>${a.message}</span>
+                    </div>
+                    <span class="alert-time">${time}</span>
+                `;
+            alertList.prepend(div);
+        }
+
+        async function bootstrap() {
+            const [latestRes, alertsRes] = await Promise.all([
+                fetch("/api/telemetry/latest"),
+                fetch("/api/alerts?count=15")
+            ]);
+            if (latestRes.ok) renderPacket(await latestRes.json());
+            if (alertsRes.ok) {
+                const existing = await alertsRes.json();
+                if (existing.length > 0) {
+                    alertList.innerHTML = "";
+                    existing.reverse().forEach(prependAlert);
+                } else {
+                    alertList.innerHTML = `<div class="empty-state">No active anomalies &mdash; nominal flight envelope.</div>`;
+                }
+            }
+        }
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/hubs/telemetry")
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on("TelemetryReceived", renderPacket);
+        connection.on("AnomalyDetected", prependAlert);
+
+        connection.onreconnecting(() => setConnectionState("", "RECONNECTING..."));
+        connection.onreconnected(() => setConnectionState("connected", "LIVE (SignalR)"));
+        connection.onclose(() => setConnectionState("disconnected", "DISCONNECTED"));
+
+        bootstrap()
+            .then(() => connection.start())
+            .then(() => setConnectionState("connected", "LIVE (SignalR)"))
+            .catch(() => setConnectionState("disconnected", "DISCONNECTED"));
+    </script>
+</body>
+</html>
